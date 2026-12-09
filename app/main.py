@@ -37,9 +37,10 @@ def add_measurement(db, data: s.MeasurementIn):
 
 def measurement_window(db, signal_id):
     from sqlalchemy import select
-    since = datetime.now(timezone.utc)-timedelta(minutes=15)
+    now = datetime.now(timezone.utc)
+    since = now-timedelta(minutes=15)
     # sqlite and postgresql both support >= aware timestamps through SQLAlchemy
-    return list(db.scalars(select(m.Measurement).where(m.Measurement.signal_id==signal_id,m.Measurement.observed_at>=since).order_by(m.Measurement.observed_at)))
+    return list(db.scalars(select(m.Measurement).where(m.Measurement.signal_id==signal_id,m.Measurement.observed_at>=since,m.Measurement.observed_at<=now).order_by(m.Measurement.observed_at)))
 
 @app.get('/',response_class=HTMLResponse)
 def home(db: Session=Depends(get_db)):
@@ -80,7 +81,7 @@ def forecast(signal_code:str,db:Session=Depends(get_db)):
     if not ok:return {'signal':signal_code,'available':False,'reason':reason,'last_measurement':max((v.observed_at.isoformat() for v in window),default=None)}
     from sqlalchemy import desc
     history = list(db.scalars(
-        select(m.Measurement).where(m.Measurement.signal_id == signal.id)
+        select(m.Measurement).where(m.Measurement.signal_id == signal.id, m.Measurement.observed_at <= datetime.now(timezone.utc))
         .order_by(desc(m.Measurement.observed_at)).limit(1000)
     ))
     try:
