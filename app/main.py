@@ -61,9 +61,22 @@ def post_measurement(data:s.MeasurementIn,db:Session=Depends(get_db)):
 
 @app.post('/api/measurements/csv')
 async def import_csv(file:UploadFile=File(...),db:Session=Depends(get_db)):
-    if not file.filename.lower().endswith('.csv'):raise HTTPException(400,'Требуется CSV-файл')
-    try: rows=list(csv.DictReader(io.StringIO((await file.read()).decode('utf-8-sig'))))
-    except Exception as ex: raise HTTPException(400,f'Ошибка чтения CSV: {ex}')
+    if not (file.filename or '').lower().endswith('.csv'):raise HTTPException(400,'Требуется CSV-файл')
+    try:
+        raw = await file.read()
+        try:
+            content = raw.decode('utf-8-sig')
+        except UnicodeDecodeError:
+            content = raw.decode('cp1251')
+        header = content.splitlines()[0] if content.strip() else ''
+        delimiter = ';' if header.count(';') > header.count(',') else ','
+        reader = csv.DictReader(io.StringIO(content), delimiter=delimiter)
+        required = {'source_code','external_id','signal_code','observed_at','vehicle_count'}
+        if not required.issubset(reader.fieldnames or []):
+            raise ValueError('Отсутствуют обязательные столбцы')
+        rows = list(reader)
+    except (UnicodeError, ValueError, csv.Error) as ex:
+        raise HTTPException(400,f'Ошибка чтения CSV: {ex}')
     summary={'created':0,'duplicate':0,'errors':[]}
     for idx,row in enumerate(rows, start=2):
         try:
