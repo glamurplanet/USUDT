@@ -17,3 +17,11 @@ def test_missing_blocks_recommendations():
     now=datetime.now(timezone.utc)
     items=[SimpleNamespace(observed_at=now-timedelta(minutes=i)) for i in range(11)]
     assert completeness_and_freshness(items,now)[0] is False
+
+
+def test_future_measurements_do_not_count():
+    now = datetime(2026, 12, 9, 10, 0, tzinfo=timezone.utc)
+    items = [SimpleNamespace(observed_at=now+timedelta(minutes=i)) for i in range(1, 16)]
+    assert not completeness_and_freshness(items, now)[0]
+    items += [SimpleNamespace(observed_at=now-timedelta(minutes=i)) for i in range(3, 15)]
+    assert not completeness_and_freshness(items, now)[0]

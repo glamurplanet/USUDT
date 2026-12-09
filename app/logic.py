@@ -9,6 +9,9 @@ def completeness_and_freshness(measurements, now=None):
     if not measurements:
         return False, 'Нет измерений за последние 15 минут'
     timestamps = [m.observed_at.replace(tzinfo=timezone.utc) if m.observed_at.tzinfo is None else m.observed_at.astimezone(timezone.utc) for m in measurements]
+    timestamps = [t for t in timestamps if t <= now]
+    if not timestamps:
+        return False, 'Нет измерений с допустимым временем'
     if (now - max(timestamps)).total_seconds() > 120:
         return False, 'Данные старше двух минут'
     slots = {t.replace(second=0,microsecond=0) for t in timestamps if now-t <= timedelta(minutes=15)}
