@@ -180,10 +180,15 @@ def post_appeal(data:s.AppealIn,db:Session=Depends(get_db)):
     return {'id':a.id,'status':a.status}
 
 @app.get('/api/report')
-def report(db:Session=Depends(get_db)):
+def report(signal_code: str | None = None, only_with_measurements: bool = False,
+           db:Session=Depends(get_db)):
     out=[]
-    for sig in db.scalars(select(m.Signal).order_by(m.Signal.id)):
-        out.append({'signal':sig.code,'name':sig.name,'measurements':db.scalar(select(func.count(m.Measurement.id)).where(m.Measurement.signal_id==sig.id)),'decisions':db.scalar(select(func.count(m.Decision.id)).where(m.Decision.signal_id==sig.id)),'incidents':db.scalar(select(func.count(m.Incident.id)).where(m.Incident.signal_id==sig.id)),'appeals':db.scalar(select(func.count(m.Appeal.id)).where(m.Appeal.signal_id==sig.id))})
+    signals = [get_signal(db, signal_code)] if signal_code is not None else db.scalars(select(m.Signal).order_by(m.Signal.id))
+    for sig in signals:
+        count = db.scalar(select(func.count(m.Measurement.id)).where(m.Measurement.signal_id==sig.id))
+        if only_with_measurements and not count:
+            continue
+        out.append({'signal':sig.code,'name':sig.name,'measurements':count,'decisions':db.scalar(select(func.count(m.Decision.id)).where(m.Decision.signal_id==sig.id)),'incidents':db.scalar(select(func.count(m.Incident.id)).where(m.Incident.signal_id==sig.id)),'appeals':db.scalar(select(func.count(m.Appeal.id)).where(m.Appeal.signal_id==sig.id))})
     return {'objects':out,'note':'Оперативная сводка по сохранённым данным; сравнительная оценка до/после требует сопоставимых периодов'}
 
 
